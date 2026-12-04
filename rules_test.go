@@ -73,6 +73,30 @@ func TestParseRulesSyntaxLocation(t *testing.T) {
 	}
 }
 
+func TestParseRulesUnicodeLocation(t *testing.T) {
+	const prefix = "{\r\n  \"schema_version\":1,\r\n  \"boot_start\":{\"pattern\":\r\n  \""
+	const suffix = `"},"forbidden":[{"id":"bad","pattern":"BAD"}]}`
+	for _, tc := range []struct {
+		name, pattern, diagnostic string
+	}{
+		{"invalid encoding after literal replacement character", "é\uFFFD\xff", "invalid UTF-8 (line 4, byte column 9)"},
+		{"incomplete hex escape", `ok\u12`, "invalid string escape (line 4, byte column 6)"},
+		{"high surrogate without low surrogate", `é\ud800\u0041`, "invalid string escape (line 4, byte column 6)"},
+		{"low surrogate after valid pair", `\ud83d\ude00\udfff`, "invalid string escape (line 4, byte column 16)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, err := bootlog.ParseRules(strings.NewReader(prefix + tc.pattern + suffix))
+			var typed *bootlog.InvalidRulesError
+			if !errors.Is(err, bootlog.ErrInvalidRules) || !errors.As(err, &typed) || !strings.Contains(err.Error(), tc.diagnostic) {
+				t.Fatalf("error = %v, want invalid rules with %q", err, tc.diagnostic)
+			}
+			if !reflect.DeepEqual(cfg, bootlog.Config{}) {
+				t.Fatalf("partial config: %#v", cfg)
+			}
+		})
+	}
+}
+
 func TestParseRulesRejectsSyntaxAndSchema(t *testing.T) {
 	cases := map[string]string{
 		"empty": "", "truncated": `{`, "top null": `null`, "top array": `[]`,

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"unicode/utf8"
 )
 
 // ParseRules reads one strict JSON rule document, bounded by MaxRulesBytes.
@@ -24,8 +23,11 @@ func ParseRules(r io.Reader) (Config, error) {
 	if err != nil {
 		return Config{}, rulesError("", "read failed", err)
 	}
-	if !utf8.Valid(data) || !validRulesUnicode(data) {
-		return Config{}, rulesError("", "must contain valid Unicode strings", nil)
+	if offset := invalidUTF8Offset(data); offset >= 0 {
+		return Config{}, rulesErrorAt(data, offset, rulesError("", "invalid UTF-8", nil))
+	}
+	if offset := invalidRulesEscapeOffset(data); offset >= 0 {
+		return Config{}, rulesErrorAt(data, offset, rulesError("", "invalid string escape", nil))
 	}
 	fields, err := ruleObject(data, "", "schema_version", "boot_start", "milestones", "forbidden")
 	if err != nil {
@@ -116,6 +118,10 @@ func locateRulesSyntaxError(data []byte, err error) error {
 		// The first value was complete; point to the unexpected trailing data.
 		offset -= len(bytes.TrimLeft(data[dec.InputOffset():], " \t\r\n"))
 	}
+	return rulesErrorAt(data, offset, err)
+}
+
+func rulesErrorAt(data []byte, offset int, err error) error {
 	before := data[:offset]
 	line := 1 + bytes.Count(before, []byte{'\n'})
 	column := offset - bytes.LastIndexByte(before, '\n')
@@ -186,9 +192,9 @@ func ruleValue(fields map[string]json.RawMessage, key, field string, required bo
 }
 
 // encoding/json replaces unpaired UTF-16 surrogate escapes with U+FFFD. Reject
-// those escapes instead of silently altering a pattern or ID. Other JSON syntax
-// is checked by the decoder. Literal U+FFFD remains valid Unicode.
-func validRulesUnicode(data []byte) bool {
+// those escapes at their opening backslash instead of silently altering a
+// pattern or ID. Other JSON syntax is checked by the decoder.
+func invalidRulesEscapeOffset(data []byte) int {
 	inString := false
 	for i := 0; i < len(data); i++ {
 		switch data[i] {
@@ -198,34 +204,35 @@ func validRulesUnicode(data []byte) bool {
 			if !inString {
 				continue
 			}
+			start := i
 			i++
 			if i >= len(data) {
-				return false
+				return start
 			}
 			if data[i] != 'u' {
 				continue
 			}
 			u, ok := ruleHex4(data[i+1:])
 			if !ok {
-				return false
+				return start
 			}
 			i += 4
 			if u >= 0xdc00 && u <= 0xdfff {
-				return false
+				return start
 			}
 			if u >= 0xd800 && u <= 0xdbff {
 				if len(data)-i < 7 || data[i+1] != '\\' || data[i+2] != 'u' {
-					return false
+					return start
 				}
 				low, ok := ruleHex4(data[i+3:])
 				if !ok || low < 0xdc00 || low > 0xdfff {
-					return false
+					return start
 				}
 				i += 6
 			}
 		}
 	}
-	return true
+	return -1
 }
 
 func ruleHex4(data []byte) (uint16, bool) {

@@ -116,15 +116,7 @@ func appendLogLine(log *Log, line []byte, lineNumber int64, previous *timedLine)
 	if len(line) == 0 {
 		return nil
 	}
-	if !utf8.Valid(line) {
-		offset := 0
-		for offset < len(line) {
-			r, size := utf8.DecodeRune(line[offset:])
-			if r == utf8.RuneError && size == 1 {
-				break
-			}
-			offset += size
-		}
+	if offset := invalidUTF8Offset(line); offset >= 0 {
 		return &InvalidInputError{
 			Line:   lineNumber,
 			Field:  "message",
@@ -147,4 +139,17 @@ func appendLogLine(log *Log, line []byte, lineNumber int64, previous *timedLine)
 	}
 	log.Records = append(log.Records, Record{Line: lineNumber, TimestampNS: timestamp, Message: string(message)})
 	return nil
+}
+
+func invalidUTF8Offset(data []byte) int {
+	if !utf8.Valid(data) {
+		for offset := 0; offset < len(data); {
+			r, size := utf8.DecodeRune(data[offset:])
+			if r == utf8.RuneError && size == 1 {
+				return offset
+			}
+			offset += size
+		}
+	}
+	return -1
 }

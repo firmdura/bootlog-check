@@ -84,6 +84,11 @@ column. The location marks where the decoder could not continue, so a missing
 comma between fields may point to the opening quote of the next field. An
 unexpected end of input points just past the last byte.
 
+For invalid UTF-8 in the rules file, the location points to the first byte of
+the malformed sequence. For a malformed `\u` escape or an unpaired surrogate
+such as `\ud800`, it points to the opening backslash. Inspect the original file
+at that byte column, then rerun `bootlog-check --check-rules rules.json`.
+
 Check `schema_version`, required fields, unique rule IDs, and JSON value types.
 Unknown fields, duplicate keys, explicit `null` values, and trailing JSON are
 invalid. Patterns use Go regular-expression syntax and must not match an empty
