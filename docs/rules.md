@@ -1,11 +1,11 @@
 # Rules and saved-log evaluation
 
 To check a saved log, read its JSON rules with
-`ParseRules(io.Reader) (Config, error)`, then compile them with
-`CompileRules(Config) (*RuleSet, error)`. Compilation validates the configuration,
-compiles each pattern once, and copies the rule slices and deadline values.
-You do not need to call `Config.Validate` first. Parsing also validates patterns,
-so a successfully parsed configuration is ready to compile.
+`ParseRuleSet(io.Reader) (*RuleSet, error)`. It validates the document and
+retains each compiled pattern. To inspect or change the configuration first,
+use `ParseRules(io.Reader) (Config, error)`. Pass the changed configuration,
+or one built in Go, to `CompileRules(Config) (*RuleSet, error)`. You do not
+need to call `Config.Validate` first.
 
 Pass the log and compiled rules to `Evaluate(Log, *RuleSet) (Report, error)`.
 You can reuse a compiled `RuleSet` for different logs and for concurrent calls.

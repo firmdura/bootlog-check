@@ -40,39 +40,41 @@ bootlog_consumer=$(mktemp -d)
 cp "$bootlog_source/examples/library/main.go" "$bootlog_consumer/main.go"
 cd "$bootlog_consumer"
 go mod init example.com/bootlog-consumer
-go get github.com/firmdura/bootlog-check@v1.1.1
+go get github.com/firmdura/bootlog-check@v1.2.0
 go run .
 cd "$bootlog_source"
 ```
 
 These commands download the module and run the program, which prints a passing
 text report for a synthetic log. The ready message appears exactly at its
-deadline. `@v1.1.1` pins this release in `go.mod`; keep the consumer project's
+deadline. `@v1.2.0` pins this release in `go.mod`; keep the consumer project's
 module files so the example can be reproduced. Downloading requires network
 access. Once Go and the module are installed, checks can run offline.
 
-The copied program shows how to combine `ParseRules`, `CompileRules`,
-`ParseLog`, `Evaluate`, and `report.Write`. The [error-handling
+The copied program shows how to combine `ParseRuleSet`, `ParseLog`, `Evaluate`,
+and `report.Write`. The [error-handling
 examples](../examples/library/example_test.go) cover `errors.Is`, `errors.As`,
 cancellation, failed checks, and the original cause of a write error.
 
 ## Parse, compile, evaluate, render
 
-The four main functions are:
+The main functions are:
 
 ```go
 ParseLog(context.Context, io.Reader, ParseOptions) (Log, error)
+ParseRuleSet(io.Reader) (*RuleSet, error)
 ParseRules(io.Reader) (Config, error)
 CompileRules(Config) (*RuleSet, error)
 Evaluate(Log, *RuleSet) (Report, error)
 ```
 
-`ParseRules` validates one strict JSON rules document. Use it instead of
-decoding rule files with `encoding/json.Unmarshal`, which does not enforce this
-format's duplicate-key, required-field, null, and unknown-field restrictions.
-`CompileRules` validates the configuration and compiles its regular expressions
-once. You can pass a `Config` returned by `ParseRules` or one you built in Go.
-There is no need to call `Config.Validate` first.
+To evaluate a JSON rules file, use `ParseRuleSet`. It validates the document
+and keeps the compiled patterns. Reuse the returned `*RuleSet` for as many
+captures as needed. Use `ParseRules` if you want to inspect or edit a `Config`
+instead. To evaluate an edited config or one built in Go, pass it to
+`CompileRules`; you need not call `Config.Validate` first. Both JSON readers
+enforce duplicate-key, required-field, null, and unknown-field restrictions
+that `encoding/json.Unmarshal` alone does not.
 
 `ParseLog` requires a nonnil context and reader. It reads the input into a
 `Log`, subject to the configured limits. On failure it returns a zero `Log`; you
@@ -148,8 +150,8 @@ expression; parsed rule documents are capped at 1 MiB.
 already blocked in `Read`, canceling the context cannot interrupt it. Use the
 reader's own interruption mechanism when that is needed. Evaluation runs
 synchronously and finishes within the work determined by the validated log and
-rule limits. `Evaluate`, `ParseRules`, and `report.Write` do not accept a
-context.
+rule limits. `Evaluate`, `ParseRules`, `ParseRuleSet`, and `report.Write` do not
+accept a context.
 
 ## Error handling
 

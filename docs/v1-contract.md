@@ -218,6 +218,10 @@ CompileRules(cfg Config) (*RuleSet, error)
 Evaluate(log Log, rules *RuleSet) (Report, error)
 ```
 
+Since v1.2.0, `ParseRuleSet(r io.Reader) (*RuleSet, error)` reads a JSON rules
+document directly into a reusable ruleset. It applies the same validation and
+limits as `ParseRules`, retaining the patterns compiled during validation.
+
 The public types include `Record`, `Log`, `ParseOptions`, `Config` and its rule
 types, `Report`, `CheckResult`, `Evidence`, and the error categories. The
 [API and schema reference](schema-v1.md) defines their fields, JSON tags, enum

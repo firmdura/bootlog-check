@@ -3,8 +3,9 @@ package bootlog
 import "regexp"
 
 // RuleSet owns immutable compiled rules. Its zero value is invalid; construct
-// one with CompileRules. A RuleSet is safe for concurrent Evaluate calls.
-// No field or accessor exposes mutable configuration or regular expressions.
+// one with [ParseRuleSet] or [CompileRules]. A RuleSet is safe for concurrent
+// [Evaluate] calls. No field or accessor exposes mutable configuration or
+// regular expressions.
 type RuleSet struct {
 	config   Config
 	patterns compiledPatterns

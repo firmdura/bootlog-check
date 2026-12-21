@@ -21,16 +21,12 @@ func main() {
 func run() error {
 	// These in-memory readers need no closure. Callers using os.Open must close
 	// their files, and callers using buffered writers must check Flush too.
-	config, err := bootlog.ParseRules(strings.NewReader(`{
+	rules, err := bootlog.ParseRuleSet(strings.NewReader(`{
 		"schema_version": 1,
 		"boot_start": {"pattern": "^BOOT$"},
 		"milestones": [{"id": "ready", "pattern": "^READY$", "within_ms": 1000}],
 		"forbidden": [{"id": "panic", "pattern": "PANIC"}]
 	}`))
-	if err != nil {
-		return err
-	}
-	rules, err := bootlog.CompileRules(config)
 	if err != nil {
 		return err
 	}

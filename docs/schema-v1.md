@@ -49,10 +49,11 @@ be omitted, but explicit null arrays are invalid. Marshaling a `Config` writes
 both empty lists as `[]` and omits a nil `within_ms`. Supplying `within_ms: null`
 in rule JSON is invalid.
 
-`ParseRules` also checks that required fields are present, rejects duplicate
-keys, enforces field types and null restrictions, validates UTF-8, and requires
-exactly one complete JSON document. Calling `encoding/json.Unmarshal` directly
-does not provide those checks and is not a substitute for `ParseRules`.
+`ParseRules` and `ParseRuleSet` also check that required fields are present,
+reject duplicate keys, enforce field types and null restrictions, validate
+UTF-8, and require exactly one complete JSON document. Calling
+`encoding/json.Unmarshal` directly does not provide those checks.
+`ParseRules` returns a `Config`; `ParseRuleSet` returns rules ready to evaluate.
 
 `RuleSet` exposes no fields or mutable accessors. Its zero value is invalid. The
 compiler copies the configuration, including the values referenced by deadline
@@ -162,6 +163,7 @@ captures.
 
 ```go
 ParseLog(ctx context.Context, r io.Reader, opts ParseOptions) (Log, error)
+ParseRuleSet(r io.Reader) (*RuleSet, error)
 ParseRules(r io.Reader) (Config, error)
 CompileRules(cfg Config) (*RuleSet, error)
 Evaluate(log Log, rules *RuleSet) (Report, error)

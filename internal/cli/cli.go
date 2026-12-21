@@ -16,7 +16,7 @@ import (
 )
 
 // Version is the command's release version.
-const Version = "1.1.1"
+const Version = "1.2.0"
 
 // File is a caller-supplied input file. Run checks that Stat describes a regular
 // file and closes each successfully opened input, including on errors.
@@ -136,22 +136,15 @@ func Run(ctx context.Context, args []string, streams Streams) int {
 	if err != nil {
 		return fail(fmt.Errorf("open rules: %w", err))
 	}
-	cfg, parseErr := bootlog.ParseRules(contextReader{ctx, ruleFile})
+	rules, parseErr := bootlog.ParseRuleSet(contextReader{ctx, ruleFile})
 	if err := errors.Join(parseErr, ruleFile.Close()); err != nil {
 		return fail(fmt.Errorf("read rules: %w", err))
 	}
-	if checkRules {
-		if err := ctx.Err(); err != nil {
-			return fail(err)
-		}
-		return 0
-	}
-	rules, err := bootlog.CompileRules(cfg)
-	if err != nil {
-		return fail(err)
-	}
 	if err := ctx.Err(); err != nil {
 		return fail(err)
+	}
+	if checkRules {
+		return 0
 	}
 	logFile, err := openRegular(opener, fs.Arg(0))
 	if err != nil {

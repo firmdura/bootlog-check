@@ -10,9 +10,38 @@ import (
 
 // ParseRules reads one strict JSON rule document, bounded by MaxRulesBytes.
 // It validates all configuration, including patterns, before returning a Config.
-// The caller owns r; ParseRules never closes it. Use CompileRules to retain the
-// compiled expressions for repeated or concurrent evaluations.
+// The caller owns r; ParseRules never closes it. Use [ParseRuleSet] instead
+// when the rules will be evaluated without editing the configuration.
 func ParseRules(r io.Reader) (Config, error) {
+	set, err := readRuleSet(r)
+	return set.config, err
+}
+
+// ParseRuleSet reads one strict JSON rule document under the same limits and
+// validation as [ParseRules]. It retains the compiled patterns for repeated or
+// concurrent [Evaluate] calls. It returns nil on failure and never closes r.
+func ParseRuleSet(r io.Reader) (*RuleSet, error) {
+	set, err := readRuleSet(r)
+	if err != nil {
+		return nil, err
+	}
+	return &set, nil
+}
+
+func readRuleSet(r io.Reader) (RuleSet, error) {
+	cfg, err := decodeRules(r)
+	if err != nil {
+		return RuleSet{}, err
+	}
+	patterns, err := validateConfig(cfg)
+	if err != nil {
+		return RuleSet{}, err
+	}
+	// Decoding created fresh slices and deadline pointers, owned by this set.
+	return RuleSet{config: cfg, patterns: patterns}, nil
+}
+
+func decodeRules(r io.Reader) (Config, error) {
 	if r == nil {
 		return Config{}, rulesError("", "reader must not be nil", nil)
 	}
@@ -90,9 +119,6 @@ func ParseRules(r io.Reader) (Config, error) {
 			return Config{}, err
 		}
 		cfg.Forbidden = append(cfg.Forbidden, rule)
-	}
-	if err := cfg.Validate(); err != nil {
-		return Config{}, err
 	}
 	return cfg, nil
 }

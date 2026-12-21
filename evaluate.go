@@ -12,7 +12,7 @@ import (
 // An invalid input or ruleset returns an error and no partial report.
 func Evaluate(log Log, rules *RuleSet) (Report, error) {
 	if rules == nil || rules.patterns.bootStart == nil {
-		return Report{}, &InvalidRulesError{Detail: "ruleset must be constructed with CompileRules"}
+		return Report{}, &InvalidRulesError{Detail: "ruleset must be constructed with ParseRuleSet or CompileRules"}
 	}
 	if err := log.Validate(); err != nil {
 		return Report{}, err

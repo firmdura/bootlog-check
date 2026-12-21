@@ -17,6 +17,58 @@ import (
 
 const rulesMinimalJSON = `{"schema_version":1,"boot_start":{"pattern":"START"},"forbidden":[{"id":"bad","pattern":"BAD"}]}`
 
+func TestParseRuleSet(t *testing.T) {
+	set, err := bootlog.ParseRuleSet(strings.NewReader(testfixture.RulesJSON()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := bootlog.Evaluate(testfixture.Log(), set)
+	if err != nil || !reflect.DeepEqual(got, testfixture.PassingReport()) {
+		t.Fatalf("Evaluate = %#v, %v", got, err)
+	}
+}
+
+func TestParseRuleSetErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		r    io.Reader
+		want error
+	}{
+		{"duplicate key", strings.NewReader(strings.Replace(rulesMinimalJSON, `"id":"bad"`, `"id":"first","id":"bad"`, 1)), bootlog.ErrInvalidRules},
+		{"invalid pattern", strings.NewReader(strings.Replace(rulesMinimalJSON, `"BAD"`, `"("`, 1)), bootlog.ErrInvalidRules},
+		{"size limit", strings.NewReader(rulesMinimalJSON + strings.Repeat(" ", int(bootlog.MaxRulesBytes))), bootlog.ErrLimit},
+		{"reader error", &rulesErrorReader{data: []byte(rulesMinimalJSON), err: io.ErrUnexpectedEOF}, io.ErrUnexpectedEOF},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if set, err := bootlog.ParseRuleSet(tc.r); set != nil || !errors.Is(err, tc.want) {
+				t.Fatalf("ParseRuleSet = %v, %v; want nil, %v", set, err, tc.want)
+			}
+		})
+	}
+}
+
+func BenchmarkRuleSetFromJSON(b *testing.B) {
+	document := testfixture.RulesJSON()
+	b.Run("ParseRuleSet", func(b *testing.B) {
+		for b.Loop() {
+			if _, err := bootlog.ParseRuleSet(strings.NewReader(document)); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("ParseRulesThenCompile", func(b *testing.B) {
+		for b.Loop() {
+			cfg, err := bootlog.ParseRules(strings.NewReader(document))
+			if err != nil {
+				b.Fatal(err)
+			}
+			if _, err := bootlog.CompileRules(cfg); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+}
+
 func TestParseRulesValid(t *testing.T) {
 	cfg, err := bootlog.ParseRules(strings.NewReader(testfixture.RulesJSON()))
 	if err != nil || !reflect.DeepEqual(cfg, testfixture.Config()) {
